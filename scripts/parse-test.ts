@@ -1,0 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { parseQuestionText } from '../src/importer/textParser';
+import { draftProblems } from '../src/importer/drafts';
+const text = readFileSync('/tmp/claude-0/-home-user/ea5015ef-b6c6-56e0-aa12-8617852dc033/scratchpad/gl1.txt', 'utf8');
+const guide = readFileSync('/tmp/claude-0/-home-user/ea5015ef-b6c6-56e0-aa12-8617852dc033/scratchpad/guide.txt', 'utf8');
+const k0 = guide.indexOf('Answer Keys', 2000); const key = guide.slice(k0, guide.indexOf('English Familiarisation 2', k0));
+const r = parseQuestionText(text, { answerKey: key });
+console.log('questions', r.drafts.length, 'passages', r.passages.length, r.errors);
+const bad = r.drafts.filter(d => draftProblems(d).length);
+console.log('with problems', bad.length);
+for (const d of r.drafts.slice(0, 3)) console.log(d.number, d.prompt, d.options, d.answer, d.subTopic);
+for (const d of bad.slice(0, 6)) console.log('BAD', d.number, d.prompt.slice(0,80), d.options, d.answer, draftProblems(d));
+console.log(r.passages[0]?.title, r.passages[0]?.text.slice(0, 200));
+console.log('bad numbers', bad.map(d => d.number).join(','));
+for (const d of bad.filter(d => d.number! > 40).slice(0, 3)) console.log(d.number, d.prompt.slice(0, 100), d.options, d.answer);

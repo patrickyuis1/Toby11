@@ -1,0 +1,39 @@
+{
+  "name": "toby-11plus",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "build:preview": "tsc -b && vite build --mode preview-single",
+    "check:bank": "tsx scripts/check-bank.ts",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "check:engines": "tsx scripts/check-engines.ts",
+    "test": "tsx scripts/check-bank.ts && tsx scripts/check-engines.ts",
+    "e2e": "node scripts/e2e.cjs"
+  },
+  "dependencies": {
+    "@fontsource/lexend": "^5.3.0",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.81.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxlint": "^1.94.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

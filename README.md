@@ -1,0 +1,58 @@
+# Toby 11+ — GL Assessment Explorer
+
+An offline-first Progressive Web App that helps a Year 4 child prepare calmly for the
+**Trafford Grammar Schools Consortium 11+ (GL Assessment)**, aiming at AGSB.
+
+## Quick start
+
+```bash
+npm install
+npm run dev            # local development
+npm run build          # type-check + production PWA build in dist/ (installable, works offline)
+npm run build:preview  # single self-contained HTML file in dist-preview/ (easy to share)
+npm test               # generator + engine checks (no browser)
+npm run e2e            # Playwright end-to-end run against `npx vite preview` on :4173
+```
+
+Parent PIN defaults to **1234** (change it in Parent Hub → Settings). "Forgot PIN?" on the PIN pad
+resets it after a grown-up maths question.
+
+## What's inside
+
+| Area | Where |
+| --- | --- |
+| Domain types (`Question`, `PaperSource`, `AttemptRecord`, `SkillMastery`, `DailyPlan`, …) | `src/types` |
+| GL curriculum tree: 4 pillars, 8 maths, 8 English, all 21 VR types, 8 NVR types, Stage 1–3 | `src/curriculum/taxonomy.ts` |
+| Persistence behind a `Repository` interface (IndexedDB → localStorage → memory) | `src/data/repository.ts` |
+| App store (attempts, Mistake Vault, XP, streaks, imports, backup/restore) | `src/data/store.ts` |
+| Parametric SVG NVR engine (shapes, fills/hatching, rotation, reflection, cubes & nets) | `src/engines/nvr/` |
+| Procedural generators: Maths (8), VR (6), NVR (11), deterministic from a seed | `src/engines/*/generators.ts` |
+| 108 original GL-style starter questions incl. 2 reading passages and 16 NVR puzzles | `src/bank/starter.ts` |
+| 30-minute daily burst planner, drills, Vault review, GL mocks, paper practice | `src/engines/planner.ts` |
+| Mastery scoring (accuracy + clue use + hesitation), trends, weak-spot ranking | `src/engines/mastery.ts` |
+| Spaced repetition (1, 3, 7, 14 days) | `src/engines/srs.ts` |
+| Coaching engine: child missions + parent diagnosis cards | `src/engines/coach.ts` |
+| Importers: JSON/CSV with templates, pasted text / PDF (pdf.js, on-device), optional Gemini | `src/importer/` |
+| Kid Mode and Parent Hub UI | `src/ui/` |
+
+### NVR correctness
+
+Every NVR item is built from a rule, and the same rule produces the worked explanation. Distractors are
+de-duplicated by a canonical figure key (rotation symmetry, mirror symmetry and hatch direction are
+taken into account). Cube questions fold the net in 3D and check every option: the correct cube is a
+real corner view, every distractor is provably impossible (opposite faces together, or mirror-image
+order). `npm test` runs every generator over 900 seeds and re-verifies the cube logic.
+
+### Importing papers
+
+- **JSON / CSV**: download the template from Parent Hub → Import Papers.
+- **PDF / pasted text**: questions must be numbered, options lettered A–E. Text before question 1 is kept
+  as the reading passage; paste the answer page (e.g. `1. B  2. C …`) to fill answers. The GL English
+  familiarisation booklet imports its 28 comprehension questions cleanly; the spelling/punctuation
+  "find the section with the mistake" items rely on page layout and need fixing by hand (or unticking).
+- **AI extraction (optional)**: add your own Gemini API key in Settings. Output still goes through the preview.
+
+### Cloud sync later
+
+Implement the `Repository` interface (load / put / remove / replaceAll / saveSettings / saveRewards)
+against Firebase or Supabase and pass it to `store.init(repo)`. No UI changes are needed.

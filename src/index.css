@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@import "@fontsource/lexend/latin-400.css";
+@import "@fontsource/lexend/latin-500.css";
+@import "@fontsource/lexend/latin-700.css";
+
+@theme {
+  --font-sans: "Lexend", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-parchment: #f7f4ec;
+  --color-ink: #1f2937;
+  --color-trail-50: #eefbf7;
+  --color-trail-100: #d4f4ea;
+  --color-trail-500: #14917f;
+  --color-trail-600: #0f766e;
+  --color-trail-700: #115e59;
+  --color-trail-900: #123b3a;
+  --color-sun-400: #fbbf24;
+  --color-sun-500: #f59e0b;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-parchment text-ink font-sans antialiased;
+  letter-spacing: 0.01em;
+  -webkit-tap-highlight-color: transparent;
+}
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+
+@utility card { @apply rounded-3xl bg-white shadow-[0_2px_0_rgba(0,0,0,0.06),0_8px_24px_-12px_rgba(15,118,110,0.25)] ring-1 ring-black/5; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 font-medium transition active:scale-[0.98] disabled:opacity-50; min-height: 48px; }
+@utility btn-primary { @apply btn bg-trail-600 text-white hover:bg-trail-700 shadow-[0_3px_0_#115e59]; }
+@utility btn-sun { @apply btn bg-sun-400 text-trail-900 hover:bg-sun-500 shadow-[0_3px_0_#b45309]; }
+@utility btn-ghost { @apply btn bg-white text-trail-700 ring-1 ring-trail-600/20 hover:bg-trail-50; }
+@utility btn-danger { @apply btn bg-white text-red-700 ring-1 ring-red-300 hover:bg-red-50; }
+@utility input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base focus:border-trail-500 focus:outline-none focus:ring-2 focus:ring-trail-500/30; min-height: 44px; }
+@utility label { @apply mb-1 block text-sm font-medium text-slate-600; }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
+
+.topo {
+  background-color: #123b3a;
+  background-image: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.07) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 60%, rgba(255,255,255,0.05) 0 2px, transparent 3px);
+  background-size: 38px 38px, 54px 54px;
+}
+
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0 } 70% { transform: scale(1.08) } 100% { transform: scale(1); opacity: 1 } }
+.animate-pop { animation: pop 0.45s ease-out both; }
+@keyframes rise { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
+.animate-rise { animation: rise 0.3s ease-out both; }
+@keyframes confetti { 0% { transform: translateY(-10vh) rotate(0) } 100% { transform: translateY(110vh) rotate(720deg) } }
