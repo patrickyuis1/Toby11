@@ -56,3 +56,14 @@ order). `npm test` runs every generator over 900 seeds and re-verifies the cube 
 
 Implement the `Repository` interface (load / put / remove / replaceAll / saveSettings / saveRewards)
 against Firebase or Supabase and pass it to `store.init(repo)`. No UI changes are needed.
+
+## Hosting (GitHub Pages)
+
+Every push to `main` runs `.github/workflows/deploy.yml`, which runs the checks, builds `dist/` and publishes it to
+https://patrickyuis1.github.io/toby11/. The build uses relative paths (`base: './'`), so it works under the `/toby11/` sub-path.
+
+To install on a tablet, open the URL once while online, then:
+- iPad: Safari → Share → Add to Home Screen.
+- Android: Chrome → ⋮ → Install app.
+
+After that first visit the app works fully offline. New versions download in the background and apply on the next launch.
