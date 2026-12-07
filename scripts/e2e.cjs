@@ -14,17 +14,17 @@ const log = (...a) => console.log('•', ...a);
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
   await page.goto(URL);
-  await page.getByText('Start today’s mission').waitFor();
+  await page.getByText('Start the big mission').waitFor();
   await page.screenshot({ path: `${OUT}/01-home-tablet.png`, fullPage: true });
   log('home loaded');
 
   // ---- Daily burst: answer warm-up + sprint correctly, focus block wrongly (to create a weak spot)
-  await page.getByText('Start today’s mission').click();
+  await page.getByText('Start the big mission').click();
   let answered = 0, stretchSeen = false, wrongInFocus = 0;
   for (let guard = 0; guard < 80; guard++) {
     if (await page.getByText('Let’s go!').isVisible().catch(() => false)) { await page.getByText('Let’s go!').click(); continue; }
     if (await page.getByText('Skip break').isVisible().catch(() => false)) { stretchSeen = true; await page.getByText('Skip break').click(); continue; }
-    if (await page.getByText(/Mission complete, /).isVisible().catch(() => false)) break;
+    if (await page.getByText(/Adventure complete, /).isVisible().catch(() => false)) break;
     const block = await page.locator('main span:has(svg.lucide-footprints)').first().innerText().catch(() => '');
     const radios = page.getByRole('radio');
     const n = await radios.count();
@@ -42,7 +42,7 @@ const log = (...a) => console.log('•', ...a);
     answered++;
     await page.getByRole('button', { name: /^(Next|Finish)/ }).click();
   }
-  await page.getByText(/Mission complete, /).waitFor();
+  await page.getByText(/Adventure complete, /).waitFor();
   await page.screenshot({ path: `${OUT}/04-summary.png` });
   log('daily burst answered', answered, 'stretch break seen', stretchSeen);
   await page.getByText('Back to base camp').click();
@@ -109,7 +109,7 @@ const log = (...a) => console.log('•', ...a);
   log('stage 3 checked before reload:', await page.locator('input[name=stage]').nth(2).isChecked());
   await page.waitForTimeout(400);
   await page.reload();
-  await page.getByText(/Start today’s mission|Do a bonus mission/).waitFor();
+  await page.getByText(/Start the big mission|Do a bonus mission/).waitFor();
   await page.getByLabel('Parent hub').click();
   for (const d of '1234') await page.getByLabel(`Digit ${d}`).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -136,10 +136,10 @@ const log = (...a) => console.log('•', ...a);
   const tomorrow = Date.now() + 24 * 3600 * 1000 + 3600 * 1000;
   await page.clock.install({ time: tomorrow });
   await page.reload();
-  await page.getByText(/Start today’s mission|Do a bonus mission/).waitFor();
+  await page.getByText(/Start the big mission|Do a bonus mission/).waitFor();
   const vaultTomorrow = await page.locator('button:has-text("Mistake Vault")').innerText();
   log('vault tomorrow:', vaultTomorrow.replace(/\n/g, ' | '));
-  await page.getByText(/Start today’s mission|Do a bonus mission/).click();
+  await page.getByText(/Start the big mission|Do a bonus mission/).click();
   await page.getByText('Let’s go!').waitFor();
   const intro = await page.locator('.animate-pop').innerText();
   log('tomorrow warm-up intro:', intro.replace(/\n/g, ' | '));

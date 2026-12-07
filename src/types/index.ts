@@ -1,7 +1,8 @@
 // Core domain types for Toby 11+.
 // Everything that is persisted or passed between engines is defined here.
 
-export type Subject = 'maths' | 'english' | 'vr' | 'nvr';
+/** 'explorer' = broader KS2 (science, geography, history) applied to unfamiliar sources and diagrams. */
+export type Subject = 'maths' | 'english' | 'vr' | 'nvr' | 'explorer';
 
 export type Stage = 1 | 2 | 3;
 
@@ -99,6 +100,8 @@ export interface Question {
   prompt: string;
   passageId?: string;
   visual?: NvrStem;
+  /** Optional data table / map grid shown under the prompt (Explorer sources, maths data). */
+  table?: DataTable;
   options: AnswerOption[];
   answerIndex: number;
   /** First, gentle hint. */
@@ -111,6 +114,14 @@ export interface Question {
   targetSeconds: number;
   /** Generator key + seed for procedurally generated items. */
   generator?: { key: string; seed: number };
+}
+
+export interface DataTable {
+  caption?: string;
+  headers: string[];
+  rows: string[][];
+  /** Render as a map grid (square cells, first column = row labels). */
+  grid?: boolean;
 }
 
 export interface Passage {
@@ -130,7 +141,7 @@ export interface PaperSource {
 
 // ---------- Attempts, mastery & spaced repetition ----------
 
-export type AttemptMode = 'daily' | 'drill' | 'mock' | 'paper' | 'review';
+export type AttemptMode = 'daily' | 'drill' | 'mock' | 'paper' | 'review' | 'warmup' | 'topic';
 
 export interface AttemptRecord {
   id: string;
@@ -204,7 +215,11 @@ export interface DailyPlan {
   blocks: PlanBlock[];
   createdAt: number;
   title: string;
-  kind: 'daily' | 'drill' | 'mock' | 'paper' | 'review';
+  kind: 'daily' | 'drill' | 'mock' | 'paper' | 'review' | 'warmup' | 'topic';
+  /** Home-screen focus area this plan belongs to (for the Next Up tracker). */
+  area?: AreaId;
+  /** Word Vault words to flash back before the questions start (warm-up only). */
+  flashbackWordIds?: string[];
   timed: boolean;
   timeLimitMinutes?: number;
   /** Assignment ids consumed when this plan is completed. */
@@ -233,6 +248,62 @@ export interface SessionLog {
   xpEarned: number;
   vaultFixed: number;
   title: string;
+  area?: AreaId;
+}
+
+// ---------- Focus areas, reading habits & Book Log ----------
+
+/** The six home-screen buttons. */
+export type AreaId = 'warmup' | 'reading' | 'wordpower' | 'maths' | 'explorer' | 'booklog';
+
+export type DayType = AreaId | 'free' | 'rest';
+
+export type RoutineMode = 'alternate' | 'weekly' | 'free';
+
+export interface Book {
+  id: string;
+  title: string;
+  author?: string;
+  startedAt: number;
+  finishedAt?: number;
+}
+
+export type WordHow = 'clues' | 'lookup' | 'favourite';
+
+export interface WordEntry {
+  id: string;
+  word: string;
+  bookId: string;
+  how: WordHow;
+  /** Optional short meaning or example in Toby's words. */
+  meaning?: string;
+  addedAt: number;
+  /** Spaced flashback in the warm-up (1, 3, 7, 14, 30 days). */
+  dueAt: number;
+  step: number;
+  remembered: number;
+  lastSeenAt?: number;
+}
+
+export type DetectiveKind = 'prediction' | 'inference';
+
+export interface BookLog {
+  id: string;
+  date: string;
+  timestamp: number;
+  bookId: string;
+  minutes: number;
+  /** Word Detective entry id, if a word was logged this session. */
+  wordId?: string;
+  promptKind?: DetectiveKind;
+  promptId?: string;
+  prompt?: string;
+  response?: string;
+  discussed: boolean;
+  /** For predictions: was it checked later? */
+  outcome?: 'came-true' | 'partly' | 'different';
+  checkedAt?: number;
+  finishedBook?: boolean;
 }
 
 // ---------- Profile & settings ----------
@@ -246,6 +317,12 @@ export interface Settings {
   geminiApiKey: string;
   geminiModel: string;
   soundOn: boolean;
+  /** How app days and physical book days are suggested. */
+  routineMode: RoutineMode;
+  /** Weekly plan (0 = Sunday) used when routineMode is 'weekly'. */
+  weekPlan: DayType[];
+  /** Parent override for today only: yyyy-mm-dd + day type. */
+  todayOverride?: { date: string; type: DayType } | null;
 }
 
 export interface Rewards {
@@ -256,6 +333,8 @@ export interface Rewards {
   badges: string[];
   vaultFixes: number;
   hardTopicTries: number;
+  /** Word Vault flashbacks he remembered. */
+  wordsRemembered: number;
 }
 
 export interface AppData {
@@ -268,6 +347,9 @@ export interface AppData {
   papers: PaperSource[];
   assignments: Assignment[];
   sessions: SessionLog[];
+  books: Book[];
+  bookLogs: BookLog[];
+  words: WordEntry[];
 }
 
 export interface BackupFile {

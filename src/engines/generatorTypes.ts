@@ -4,6 +4,7 @@ import { createRng, placeAnswer, type Rng } from '../lib/util';
 export interface GeneratedCore {
   prompt: string;
   visual?: Question['visual'];
+  table?: Question['table'];
   correct: AnswerOption;
   distractors: AnswerOption[];
   clue: string;
@@ -68,6 +69,7 @@ export function runGenerator(def: GeneratorDef, seed: number, difficulty: Diffic
       minStage: def.minStage,
       prompt: core.prompt,
       visual: core.visual,
+      table: core.table,
       passageId: core.passageId,
       options,
       answerIndex,

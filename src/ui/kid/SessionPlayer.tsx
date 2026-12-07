@@ -26,7 +26,7 @@ interface Props {
   onComplete: (r: SessionResult) => void;
 }
 
-const modeFor = (plan: DailyPlan): AttemptMode => (plan.kind === 'daily' ? 'daily' : plan.kind === 'drill' ? 'drill' : plan.kind === 'review' ? 'review' : plan.kind === 'mock' ? 'mock' : 'paper');
+const modeFor = (plan: DailyPlan): AttemptMode => (plan.kind === 'paper' ? 'paper' : plan.kind);
 
 const PRAISE = ['Brilliant!', 'Spot on!', 'Great thinking!', 'Nailed it!', 'Super work!', 'Yes! Well done!'];
 const ENCOURAGE = ['Good try — let’s see why.', 'Nearly! Here’s the trick.', 'Mistakes help your brain grow. Look:', 'Not this time — now you’ll know!'];
@@ -37,14 +37,73 @@ function fmtTime(s: number) {
 }
 
 export function SessionPlayer({ plan, onExit, onComplete }: Props) {
+  const [flash, setFlash] = useState<{ done: boolean; xp: number; remembered: number }>({ done: !plan.flashbackWordIds?.length, xp: 0, remembered: 0 });
   if (plan.kind === 'mock') return <MockPlayer plan={plan} onExit={onExit} onComplete={onComplete} />;
-  return <GuidedPlayer plan={plan} onExit={onExit} onComplete={onComplete} />;
+  if (!flash.done)
+    return (
+      <Shell onExit={onExit} title={plan.title}>
+        <WordFlashback ids={plan.flashbackWordIds ?? []} onDone={(xp, remembered) => setFlash({ done: true, xp, remembered })} />
+      </Shell>
+    );
+  return <GuidedPlayer plan={plan} onExit={onExit} onComplete={onComplete} bonusXp={flash.xp} />;
+}
+
+// =====================================================================================
+// Word Vault flashback: words Toby spotted in his own books come back in the warm-up.
+// =====================================================================================
+function WordFlashback({ ids, onDone }: { ids: string[]; onDone: (xp: number, remembered: number) => void }) {
+  const { data } = useStore();
+  const [i, setI] = useState(0);
+  const [showNote, setShowNote] = useState(false);
+  const tally = useRef({ xp: 0, remembered: 0 });
+  const words = useMemo(() => ids.map((id) => data.words.find((w) => w.id === id)).filter((w): w is NonNullable<typeof w> => !!w), [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  const w = words[i];
+  useEffect(() => {
+    if (!w) onDone(tally.current.xp, tally.current.remembered);
+  }, [w]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!w) return null;
+  const book = data.books.find((b) => b.id === w.bookId);
+  const answer = (remembered: boolean) => {
+    tally.current.xp += store.reviewWord(w.id, remembered);
+    if (remembered) tally.current.remembered++;
+    setShowNote(false);
+    setI(i + 1);
+  };
+  return (
+    <div className="card animate-pop mx-auto max-w-xl overflow-hidden text-center" key={w.id}>
+      <div className="bg-gradient-to-br from-rose-100 to-amber-100 p-6">
+        <div className="text-sm font-bold uppercase tracking-wider text-rose-700">🔎 Word Vault Flashback {words.length > 1 ? `${i + 1} of ${words.length}` : ''}</div>
+        <div className="mt-3 text-5xl font-bold text-ink">{w.word}</div>
+        {book && <div className="mt-2 text-slate-600">You spotted this in <i>{book.title}</i></div>}
+      </div>
+      <div className="p-6">
+        <p className="text-lg">Can you say what it means and use it in a sentence out loud?</p>
+        {w.meaning &&
+          (showNote ? (
+            <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-lg text-amber-900 ring-1 ring-amber-200">📝 Your note: {w.meaning}</p>
+          ) : (
+            <button className="btn-ghost mt-3" onClick={() => setShowNote(true)}>
+              Peek at my note
+            </button>
+          ))}
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button className="btn-primary py-4 text-lg" onClick={() => answer(true)}>
+            👍 I remember it!
+          </button>
+          <button className="btn-ghost py-4 text-lg" onClick={() => answer(false)}>
+            🤔 Still learning
+          </button>
+        </div>
+        <p className="mt-3 text-sm text-slate-500">Words you remember come back less often. Still-learning words pop up again tomorrow.</p>
+      </div>
+    </div>
+  );
 }
 
 // =====================================================================================
 // Guided player: daily bursts, drills, reviews, untimed paper practice.
 // =====================================================================================
-function GuidedPlayer({ plan, onExit, onComplete }: Props) {
+function GuidedPlayer({ plan, onExit, onComplete, bonusXp = 0 }: Props & { bonusXp?: number }) {
   const { data, passages } = useStore();
   const settings = data.settings;
   const flat = useMemo(() => plan.blocks.flatMap((b, bi) => b.questions.map((q) => ({ q, bi }))), [plan]);
@@ -59,7 +118,7 @@ function GuidedPlayer({ plan, onExit, onComplete }: Props) {
   const [feedback, setFeedback] = useState<{ text: string; xp: number; vault: string | null } | null>(null);
   const started = useRef(Date.now());
   const qStart = useRef(Date.now());
-  const stats = useRef({ correct: 0, xp: 0, vaultFixed: 0, vaultAdded: 0, details: [] as SessionResult['details'] });
+  const stats = useRef({ correct: 0, xp: bonusXp, vaultFixed: 0, vaultAdded: 0, details: [] as SessionResult['details'] });
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {

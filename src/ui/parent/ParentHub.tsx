@@ -10,10 +10,12 @@ import { addDays, dateKey, downloadFile, pct } from '../../lib/util';
 import { SUBJECT_STYLE, TIER_STYLE } from '../common/subjectStyle';
 import { BankTab } from './BankTab';
 import { ImportTab } from './ImportTab';
+import { ReadingTab } from './ReadingTab';
 
-type Tab = 'overview' | 'mastery' | 'coaching' | 'bank' | 'import' | 'mock' | 'settings';
+type Tab = 'overview' | 'reading' | 'mastery' | 'coaching' | 'bank' | 'import' | 'mock' | 'settings';
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'overview', label: 'Overview' },
+  { id: 'reading', label: 'Reading & Routine' },
   { id: 'mastery', label: 'Mastery Heatmap' },
   { id: 'coaching', label: 'Coaching' },
   { id: 'bank', label: 'Question Bank' },
@@ -49,6 +51,7 @@ export function ParentHub({ onExit, onLaunch }: { onExit: () => void; onLaunch: 
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
         {tab === 'overview' && <Overview goto={setTab} />}
+        {tab === 'reading' && <ReadingTab />}
         {tab === 'mastery' && <MasteryTab />}
         {tab === 'coaching' && <CoachingTab />}
         {tab === 'bank' && <BankTab onLaunch={onLaunch} />}
@@ -524,7 +527,7 @@ function SettingsTab() {
               </button>
             ) : (
               <div className="rounded-xl bg-rose-50 p-3 text-sm">
-                <p>This clears all attempts, streaks, XP, badges and the Mistake Vault. Imported papers are kept. Download a backup first if unsure.</p>
+                <p>This clears all attempts, streaks, XP, badges and the Mistake Vault. Imported papers and the Book Log / Word Vault are kept. Download a backup first if unsure.</p>
                 <div className="mt-2 flex gap-2">
                   <button className="btn-ghost text-sm" onClick={() => setConfirmReset(false)}>
                     Cancel
