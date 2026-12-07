@@ -2,11 +2,14 @@ import type { Difficulty, PaperSource, Passage, Question, Stage, SubTopicId } fr
 import { MATHS_GENERATORS } from '../engines/maths/generators';
 import { NVR_GENERATORS } from '../engines/nvr/generators';
 import { VR_GENERATORS } from '../engines/vr/generators';
+import { ENGLISH_GENERATORS } from '../engines/english/generators';
+import { EXPLORER_GENERATORS } from '../engines/explorer/generators';
 import { runGenerator, type GeneratorDef } from '../engines/generatorTypes';
 import { STARTER_NVR_SEEDS, STARTER_PAPER_ID, STARTER_PASSAGES, STARTER_TEXT_QUESTIONS } from './starter';
+import { EXTRA_PASSAGES, EXTRA_TEXT_QUESTIONS } from './starterExtra';
 import { randomSeed } from '../lib/util';
 
-export const ALL_GENERATORS: GeneratorDef[] = [...MATHS_GENERATORS, ...VR_GENERATORS, ...NVR_GENERATORS];
+export const ALL_GENERATORS: GeneratorDef[] = [...MATHS_GENERATORS, ...VR_GENERATORS, ...NVR_GENERATORS, ...ENGLISH_GENERATORS, ...EXPLORER_GENERATORS];
 const genByKey = new Map(ALL_GENERATORS.map((g) => [g.key, g]));
 
 export const generatorsFor = (subTopic: SubTopicId, stage: Stage): GeneratorDef[] =>
@@ -41,23 +44,23 @@ export const STARTER_NVR_QUESTIONS: Question[] = STARTER_NVR_SEEDS.map((s, i) =>
   return { ...q, id: `starter:nvr${String(i + 1).padStart(2, '0')}`, sourcePaperId: STARTER_PAPER_ID, origin: 'starter' as const };
 });
 
-export const STARTER_QUESTIONS: Question[] = [...STARTER_TEXT_QUESTIONS, ...STARTER_NVR_QUESTIONS];
+export const STARTER_QUESTIONS: Question[] = [...STARTER_TEXT_QUESTIONS, ...EXTRA_TEXT_QUESTIONS, ...STARTER_NVR_QUESTIONS];
 
 export const BUILT_IN_PAPERS: PaperSource[] = [
   {
     id: STARTER_PAPER_ID,
     name: 'Toby Starter Pack (GL-style)',
     kind: 'built-in',
-    description: `${STARTER_QUESTIONS.length} original GL-style questions across Maths, English, VR and NVR.`,
+    description: `${STARTER_QUESTIONS.length} original questions across Maths, English, VR, NVR and the KS2 Explorer Challenge.`,
     createdAt: 0,
   },
   {
     id: 'generated',
     name: 'Endless Practice (generated)',
     kind: 'generated',
-    description: 'Procedural Maths, VR and SVG NVR puzzles. Never runs dry.',
+    description: 'Procedural Maths, English, VR, Explorer (maps, tables, timelines) and SVG NVR puzzles. Never runs dry.',
     createdAt: 0,
   },
 ];
 
-export const BUILT_IN_PASSAGES: Passage[] = STARTER_PASSAGES;
+export const BUILT_IN_PASSAGES: Passage[] = [...STARTER_PASSAGES, ...EXTRA_PASSAGES];

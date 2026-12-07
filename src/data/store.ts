@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react';
-import type { AppData, Assignment, AttemptMode, AttemptRecord, BackupFile, DailyPlan, PaperSource, Passage, Question, Rewards, SessionLog, Settings, SubTopicId, VaultItem } from '../types';
+import type { AppData, Assignment, AttemptMode, AttemptRecord, BackupFile, Book, BookLog, DailyPlan, DetectiveKind, PaperSource, Passage, Question, Rewards, SessionLog, Settings, SubTopicId, VaultItem, WordEntry, WordHow } from '../types';
 import { openRepository, type Repository } from './repository';
 import { BUILT_IN_PAPERS, BUILT_IN_PASSAGES, STARTER_QUESTIONS } from '../bank';
 import { computeMastery } from '../engines/mastery';
 import { newVaultItem, reviewVaultItem } from '../engines/srs';
 import { XP, bumpStreak, newlyEarned } from '../engines/rewards';
-import { dateKey, uid } from '../lib/util';
+import { DAY_MS, dateKey, startOfDay, uid } from '../lib/util';
+import { DEFAULT_WEEK_PLAN } from '../curriculum/areas';
+import { WORD_INTERVALS } from '../engines/routine';
 
 export const DEFAULT_SETTINGS: Settings = {
   childName: 'Toby',
@@ -16,9 +18,12 @@ export const DEFAULT_SETTINGS: Settings = {
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
   soundOn: true,
+  routineMode: 'alternate',
+  weekPlan: [...DEFAULT_WEEK_PLAN],
+  todayOverride: null,
 };
 
-export const DEFAULT_REWARDS: Rewards = { xp: 0, streak: 0, bestStreak: 0, lastActiveDate: null, badges: [], vaultFixes: 0, hardTopicTries: 0 };
+export const DEFAULT_REWARDS: Rewards = { xp: 0, streak: 0, bestStreak: 0, lastActiveDate: null, badges: [], vaultFixes: 0, hardTopicTries: 0, wordsRemembered: 0 };
 
 export const emptyData = (): AppData => ({
   settings: { ...DEFAULT_SETTINGS },
@@ -30,6 +35,9 @@ export const emptyData = (): AppData => ({
   papers: [],
   assignments: [],
   sessions: [],
+  books: [],
+  bookLogs: [],
+  words: [],
 });
 
 export interface AttemptOutcome {
@@ -60,6 +68,9 @@ function derive(data: AppData, ready: boolean, storage: StoreState['storage']): 
     mastery: computeMastery(data.attempts),
   };
 }
+
+/** Completion bonus by kind of session. */
+export const sessionBonus = (plan: Pick<DailyPlan, 'kind'>): number => (plan.kind === 'daily' ? XP.sessionComplete : plan.kind === 'topic' ? 20 : 10);
 
 class AppStore {
   private state: StoreState = derive(emptyData(), false, 'loading');
@@ -92,6 +103,7 @@ class AppStore {
       settings: { ...DEFAULT_SETTINGS, ...(loaded.settings ?? {}) },
       rewards: { ...DEFAULT_REWARDS, ...(loaded.rewards ?? {}) },
     } as AppData;
+    if (!Array.isArray(data.settings.weekPlan) || data.settings.weekPlan.length !== 7) data.settings.weekPlan = [...DEFAULT_WEEK_PLAN];
     this.set(data);
   }
 
@@ -163,7 +175,7 @@ class AppStore {
   completeSession(plan: DailyPlan, stats: { startedAt: number; questions: number; correct: number; xpEarned: number; vaultFixed: number }): { log: SessionLog; badges: string[] } {
     const now = Date.now();
     const today = dateKey(now);
-    const bonus = plan.kind === 'daily' ? XP.sessionComplete : 10;
+    const bonus = sessionBonus(plan);
     const log: SessionLog = {
       id: uid('sess'),
       date: today,
@@ -176,6 +188,7 @@ class AppStore {
       xpEarned: stats.xpEarned + bonus,
       vaultFixed: stats.vaultFixed,
       title: plan.title,
+      area: plan.area,
     };
     let rewards = bumpStreak({ ...this.data.rewards, xp: this.data.rewards.xp + bonus }, today);
     const consumed = new Set(plan.assignmentIds ?? []);
@@ -190,6 +203,112 @@ class AppStore {
       if (consumed.size) await r.put('assignments', assignments.filter((a) => consumed.has(a.id)));
     });
     return { log, badges };
+  }
+
+  // ------------------------------------------------------------ Book Log & Word Vault
+  addBook(title: string, author?: string): Book {
+    const book: Book = { id: uid('book'), title: title.trim(), author: author?.trim() || undefined, startedAt: Date.now() };
+    this.set({ ...this.data, books: [...this.data.books, book] });
+    this.persist((r) => r.put('books', [book]));
+    return book;
+  }
+  updateBook(id: string, patch: Partial<Book>) {
+    const books = this.data.books.map((b) => (b.id === id ? { ...b, ...patch } : b));
+    this.set({ ...this.data, books });
+    const b = books.find((x) => x.id === id);
+    if (b) this.persist((r) => r.put('books', [b]));
+  }
+
+  /** Save one Book Log session (all steps at once) and award XP + badges. */
+  logBookSession(entry: {
+    bookId: string;
+    minutes: number;
+    word?: { word: string; how: WordHow; meaning?: string };
+    prompt?: { id: string; kind: DetectiveKind; text: string };
+    response?: string;
+    discussed: boolean;
+    finishedBook?: boolean;
+    checks?: Array<{ logId: string; outcome: NonNullable<BookLog['outcome']> }>;
+  }): { log: BookLog; xp: number; badges: string[]; word?: WordEntry } {
+    const now = Date.now();
+    const today = dateKey(now);
+    let word: WordEntry | undefined;
+    if (entry.word && entry.word.word.trim()) {
+      word = {
+        id: uid('word'),
+        word: entry.word.word.trim(),
+        bookId: entry.bookId,
+        how: entry.word.how,
+        meaning: entry.word.meaning?.trim() || undefined,
+        addedAt: now,
+        dueAt: startOfDay(now) + WORD_INTERVALS[0] * DAY_MS,
+        step: 0,
+        remembered: 0,
+      };
+    }
+    const log: BookLog = {
+      id: uid('blog'),
+      date: today,
+      timestamp: now,
+      bookId: entry.bookId,
+      minutes: entry.minutes,
+      wordId: word?.id,
+      promptKind: entry.prompt?.kind,
+      promptId: entry.prompt?.id,
+      prompt: entry.prompt?.text,
+      response: entry.response?.trim() || undefined,
+      discussed: entry.discussed,
+      finishedBook: entry.finishedBook || undefined,
+    };
+    const checks = new Map((entry.checks ?? []).map((c) => [c.logId, c.outcome]));
+    const bookLogs = [...this.data.bookLogs.map((l) => (checks.has(l.id) ? { ...l, outcome: checks.get(l.id), checkedAt: now } : l)), log];
+    const books = entry.finishedBook ? this.data.books.map((b) => (b.id === entry.bookId ? { ...b, finishedAt: now } : b)) : this.data.books;
+    const xp =
+      XP.bookLog + (word ? XP.word : 0) + (entry.discussed ? XP.discussed : 0) + checks.size * XP.predictionCheck;
+    let rewards = bumpStreak({ ...this.data.rewards, xp: this.data.rewards.xp + xp }, today);
+    const interim: AppData = { ...this.data, rewards, bookLogs, books, words: word ? [...this.data.words, word] : this.data.words };
+    const badges = newlyEarned(interim);
+    rewards = { ...rewards, badges: [...rewards.badges, ...badges] };
+    this.set({ ...interim, rewards });
+    const changedLogs = bookLogs.filter((l) => l.id === log.id || checks.has(l.id));
+    this.persist(async (r) => {
+      await r.put('bookLogs', changedLogs);
+      if (word) await r.put('words', [word]);
+      if (entry.finishedBook) await r.put('books', books.filter((b) => b.id === entry.bookId));
+      await r.saveRewards(rewards);
+    });
+    return { log, xp, badges, word };
+  }
+
+  /** Word Vault flashback answered in the warm-up. */
+  reviewWord(id: string, remembered: boolean): number {
+    const now = Date.now();
+    const w = this.data.words.find((x) => x.id === id);
+    if (!w) return 0;
+    const step = remembered ? Math.min(w.step + 1, WORD_INTERVALS.length - 1) : 0;
+    const next: WordEntry = { ...w, step, remembered: w.remembered + (remembered ? 1 : 0), lastSeenAt: now, dueAt: startOfDay(now) + WORD_INTERVALS[step] * DAY_MS };
+    const xp = remembered ? XP.wordRemembered : 1;
+    const rewards: Rewards = { ...this.data.rewards, xp: this.data.rewards.xp + xp, wordsRemembered: (this.data.rewards.wordsRemembered ?? 0) + (remembered ? 1 : 0) };
+    this.set({ ...this.data, words: this.data.words.map((x) => (x.id === id ? next : x)), rewards });
+    this.persist(async (r) => {
+      await r.put('words', [next]);
+      await r.saveRewards(rewards);
+    });
+    return xp;
+  }
+  updateWord(id: string, patch: Partial<WordEntry>) {
+    const words = this.data.words.map((w) => (w.id === id ? { ...w, ...patch } : w));
+    this.set({ ...this.data, words });
+    const w = words.find((x) => x.id === id);
+    if (w) this.persist((r) => r.put('words', [w]));
+  }
+  deleteWord(id: string) {
+    this.set({ ...this.data, words: this.data.words.filter((w) => w.id !== id), bookLogs: this.data.bookLogs.map((l) => (l.wordId === id ? { ...l, wordId: undefined } : l)) });
+    this.persist((r) => r.remove('words', [id]));
+  }
+  deleteBookLog(id: string) {
+    this.set({ ...this.data, bookLogs: this.data.bookLogs.filter((l) => l.id !== id) });
+    this.persist((r) => r.remove('bookLogs', [id]));
   }
 
   // ------------------------------------------------------------ assignments
@@ -260,7 +379,7 @@ class AppStore {
   async resetProgress(keepImports: boolean) {
     const fresh = emptyData();
     const data: AppData = keepImports
-      ? { ...fresh, settings: this.data.settings, importedQuestions: this.data.importedQuestions, importedPassages: this.data.importedPassages, papers: this.data.papers }
+      ? { ...fresh, settings: this.data.settings, importedQuestions: this.data.importedQuestions, importedPassages: this.data.importedPassages, papers: this.data.papers, books: this.data.books, bookLogs: this.data.bookLogs, words: this.data.words }
       : { ...fresh, settings: { ...this.data.settings } };
     this.set(data);
     await this.repo?.replaceAll(data);

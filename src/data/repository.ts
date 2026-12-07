@@ -1,5 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { AppData, Assignment, AttemptRecord, PaperSource, Passage, Question, Rewards, SessionLog, Settings, VaultItem } from '../types';
+import type { AppData, Assignment, AttemptRecord, Book, BookLog, PaperSource, Passage, Question, Rewards, SessionLog, Settings, VaultItem, WordEntry } from '../types';
 
 /**
  * Persistence boundary. UI and engines never touch storage directly; they go through a Repository.
@@ -13,6 +13,9 @@ export interface CollectionMap {
   papers: PaperSource;
   assignments: Assignment;
   sessions: SessionLog;
+  books: Book;
+  bookLogs: BookLog;
+  words: WordEntry;
 }
 export type CollectionName = keyof CollectionMap;
 
@@ -34,6 +37,9 @@ const KEY_OF: Record<CollectionName, string> = {
   papers: 'id',
   assignments: 'id',
   sessions: 'id',
+  books: 'id',
+  bookLogs: 'id',
+  words: 'id',
 };
 const COLLECTIONS = Object.keys(KEY_OF) as CollectionName[];
 
@@ -48,7 +54,7 @@ class IndexedDbRepository implements Repository {
   }
 
   static async open(): Promise<IndexedDbRepository> {
-    const db = await openDB('toby-11plus', 1, {
+    const db = await openDB('toby-11plus', 2, {
       upgrade(d) {
         for (const c of COLLECTIONS) if (!d.objectStoreNames.contains(c)) d.createObjectStore(c, { keyPath: KEY_OF[c] });
         if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
@@ -58,7 +64,7 @@ class IndexedDbRepository implements Repository {
   }
 
   async load(): Promise<Partial<AppData>> {
-    const [settings, rewards, attempts, vault, questions, passages, papers, assignments, sessions] = await Promise.all([
+    const [settings, rewards, attempts, vault, questions, passages, papers, assignments, sessions, books, bookLogs, words] = await Promise.all([
       this.db.get('meta', 'settings'),
       this.db.get('meta', 'rewards'),
       this.db.getAll('attempts'),
@@ -68,6 +74,9 @@ class IndexedDbRepository implements Repository {
       this.db.getAll('papers'),
       this.db.getAll('assignments'),
       this.db.getAll('sessions'),
+      this.db.getAll('books'),
+      this.db.getAll('bookLogs'),
+      this.db.getAll('words'),
     ]);
     return {
       settings,
@@ -79,6 +88,9 @@ class IndexedDbRepository implements Repository {
       papers,
       assignments,
       sessions: (sessions as SessionLog[]).sort((a, b) => a.startedAt - b.startedAt),
+      books: (books as Book[]).sort((a, b) => a.startedAt - b.startedAt),
+      bookLogs: (bookLogs as BookLog[]).sort((a, b) => a.timestamp - b.timestamp),
+      words: (words as WordEntry[]).sort((a, b) => a.addedAt - b.addedAt),
     };
   }
   async saveSettings(settings: Settings) {
@@ -106,6 +118,9 @@ class IndexedDbRepository implements Repository {
     put('papers', data.papers);
     put('assignments', data.assignments);
     put('sessions', data.sessions);
+    put('books', data.books ?? []);
+    put('bookLogs', data.bookLogs ?? []);
+    put('words', data.words ?? []);
     tx.objectStore('meta').put(data.settings, 'settings');
     tx.objectStore('meta').put(data.rewards, 'rewards');
     await tx.done;
@@ -122,6 +137,9 @@ const FIELD: Record<CollectionName, keyof AppData> = {
   papers: 'papers',
   assignments: 'assignments',
   sessions: 'sessions',
+  books: 'books',
+  bookLogs: 'bookLogs',
+  words: 'words',
 };
 
 class SnapshotRepository implements Repository {

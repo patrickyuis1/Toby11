@@ -31,7 +31,7 @@ export interface ImportResult {
   errors: string[];
 }
 
-export const SUBJECT_IDS: Subject[] = ['maths', 'english', 'vr', 'nvr'];
+export const SUBJECT_IDS: Subject[] = ['maths', 'english', 'vr', 'nvr', 'explorer'];
 
 export const defaultSubTopic = (s: Subject): SubTopicId => subTopicsFor(s)[0].id;
 

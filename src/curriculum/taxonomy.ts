@@ -26,6 +26,7 @@ export const SUBJECTS: SubjectDef[] = [
   { id: 'english', label: 'English', short: 'English', kidName: 'Story Forest', colour: 'emerald', emoji: '📖' },
   { id: 'vr', label: 'Verbal Reasoning', short: 'VR', kidName: 'Word Caves', colour: 'amber', emoji: '🔤' },
   { id: 'nvr', label: 'Non-Verbal Reasoning', short: 'NVR', kidName: 'Shape Canyon', colour: 'violet', emoji: '🔷' },
+  { id: 'explorer', label: 'Explorer Challenge (KS2)', short: 'Explorer', kidName: 'Discovery Coast', colour: 'orange', emoji: '🌍' },
 ];
 
 export const subjectDef = (s: Subject): SubjectDef => SUBJECTS.find((d) => d.id === s) ?? SUBJECTS[0];
@@ -82,6 +83,7 @@ export const SUB_TOPICS: SubTopicDef[] = [
   e('punctuation', 'Punctuation', 1, 'Read a paragraph aloud with and without pauses and talk about where commas go.', 'missing apostrophes and speech marks'),
   e('grammar', 'Grammar', 1, 'Spot verbs and adjectives in a comic strip.', 'tense and subject-verb agreement slips'),
   e('synonyms-antonyms', 'Synonyms & Antonyms', 1, 'Play "say it another way": take turns finding a different word with the same meaning.', 'confusing similar-looking words'),
+  e('comp-prediction', 'Comprehension: Prediction', 1, 'Pause a bedtime story at a cliffhanger: "what happens next, and what is your clue?".', 'guessing without a clue from the text'),
   e('cloze', 'Cloze Passages', 2, 'Cover a word in a sentence and guess what fits.', 'choosing a word that sounds right but breaks the grammar'),
 
   // ---- Verbal Reasoning (GL 21 types) ----
@@ -117,6 +119,23 @@ export const SUB_TOPICS: SubTopicDef[] = [
   n('cubes-nets', '2D-to-3D Nets & Cubes', 2, 'Cut open a cereal box and fold it back; draw symbols on the faces.', 'showing two opposite faces at once'),
   n('hidden-shapes', 'Hidden Shapes', 2, 'Find shapes hidden in tiled floors or window frames.', 'accepting a shape that has been turned or flipped'),
 ];
+
+const x = (id: string, label: string, minStage: Stage, offlineTip: string, commonSlip: string): SubTopicDef => ({
+  id: `explorer.${id}`,
+  subject: 'explorer',
+  label,
+  minStage,
+  offlineTip,
+  commonSlip,
+});
+
+SUB_TOPICS.push(
+  // ---- Explorer Challenge: broader Year 5 KS2 knowledge applied to unfamiliar questions ----
+  x('science', 'Science Thinking', 1, 'Do a kitchen experiment (which objects float? what dissolves?) and ask "what do you predict, and why?".', 'remembering a fact but not applying it to a new situation'),
+  x('geography', 'Maps, Places & Compass', 1, 'Use a real map on a walk: find north, follow grid references and name the landmarks.', 'mixing up east and west, or reading grid references the wrong way round'),
+  x('history', 'History & Timelines', 1, 'Make a family timeline with dates, then add events like the Moon landing.', 'muddling the order of events or the count between dates'),
+  x('sources', 'Reading Sources & Diagrams', 1, 'Look at a bus timetable, a weather chart or a museum sign together and ask questions about it.', 'answering from what you already know instead of what the source shows'),
+);
 
 const byId = new Map(SUB_TOPICS.map((t) => [t.id, t]));
 

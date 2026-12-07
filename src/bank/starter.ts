@@ -1,11 +1,11 @@
 // Original GL-style starter bank written for Toby 11+.
 // None of these items are copied from published GL, Bond or CGP papers.
-import type { Difficulty, Passage, Question, Stage, SubTopicId } from '../types';
+import type { DataTable, Difficulty, Passage, Question, Stage, SubTopicId } from '../types';
 import { createRng } from '../lib/util';
 
 export const STARTER_PAPER_ID = 'starter-pack';
 
-interface Item {
+export interface Item {
   id: string;
   t: SubTopicId;
   type: string;
@@ -19,6 +19,7 @@ interface Item {
   keepOrder?: boolean;
   stage?: Stage;
   secs?: number;
+  table?: DataTable;
 }
 
 const hash = (s: string) => {
@@ -27,7 +28,7 @@ const hash = (s: string) => {
   return h >>> 0;
 };
 
-function build(it: Item): Question {
+export function build(it: Item): Question {
   const opts = it.keepOrder ? it.options : createRng(hash(it.id)).shuffle(it.options);
   const answerIndex = opts.indexOf(it.answer);
   if (answerIndex < 0 || it.options.length !== 5 || new Set(it.options).size !== 5) {
@@ -43,13 +44,14 @@ function build(it: Item): Question {
     minStage: it.stage ?? (it.d === 3 ? 2 : 1),
     prompt: it.prompt,
     passageId: it.passage,
+    table: it.table,
     options: opts.map((text) => ({ kind: 'text', text })),
     answerIndex,
     clue: it.clue,
     workedSolution: it.steps,
     sourcePaperId: STARTER_PAPER_ID,
     origin: 'starter',
-    targetSeconds: it.secs ?? (subject === 'english' && it.passage ? 45 : 35),
+    targetSeconds: it.secs ?? ((subject === 'english' || subject === 'explorer') && it.passage ? 45 : 35),
   };
 }
 

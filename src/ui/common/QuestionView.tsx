@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
-import type { AnswerOption, Figure, NvrStem, Passage, Question } from '../../types';
+import type { AnswerOption, DataTable, Figure, NvrStem, Passage, Question } from '../../types';
 import { FigureView } from '../../engines/nvr/FigureView';
 import { LETTERS } from '../../lib/util';
 
@@ -181,11 +181,48 @@ export function OptionsView({ options, chosen, answerIndex, revealed, onChoose, 
   );
 }
 
+export function TableView({ table }: { table: DataTable }) {
+  return (
+    <figure className="overflow-x-auto rounded-2xl bg-orange-50/60 p-3 ring-1 ring-orange-200">
+      {table.caption && <figcaption className="mb-2 whitespace-pre-line text-sm font-medium text-orange-900">{table.caption}</figcaption>}
+      <table className={`mx-auto border-collapse text-center ${table.grid ? 'text-2xl' : 'text-base'}`}>
+        <thead>
+          <tr>
+            {table.headers.map((h, i) => (
+              <th key={i} className="px-3 py-1.5 font-bold text-slate-700">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r, ri) => (
+            <tr key={ri}>
+              {r.map((c, ci) =>
+                ci === 0 ? (
+                  <th key={ci} scope="row" className={`px-3 py-1.5 text-left font-bold text-slate-700 ${table.grid ? 'text-base' : 'text-sm'}`}>
+                    {c}
+                  </th>
+                ) : (
+                  <td key={ci} className={`border border-slate-300 bg-white ${table.grid ? 'h-12 w-12 sm:h-14 sm:w-14' : 'px-3 py-1.5'}`}>
+                    {c}
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
 export function QuestionStem({ q, passage }: { q: Question; passage?: Passage }) {
   return (
     <div className="space-y-4">
       {passage && <PassagePanel passage={passage} />}
-      <p className="text-xl font-medium leading-relaxed text-ink sm:text-2xl">{q.prompt}</p>
+      <p className="whitespace-pre-line text-xl font-medium leading-relaxed text-ink sm:text-2xl">{q.prompt}</p>
+      {q.table && <TableView table={q.table} />}
       {q.visual && <StemView stem={q.visual} />}
     </div>
   );

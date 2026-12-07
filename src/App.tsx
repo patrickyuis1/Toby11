@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { DailyPlan, SubTopicId } from './types';
+import type { AreaId, DailyPlan, SubTopicId } from './types';
 import { useStore } from './data/store';
-import { buildDailyPlan, buildDrill, buildVaultReview, type PlanContext } from './engines/planner';
+import { buildAreaSession, buildDailyPlan, buildDrill, buildVaultReview, buildWarmup, type PlanContext } from './engines/planner';
 import { KidHome } from './ui/kid/KidHome';
 import { SessionPlayer, type SessionResult } from './ui/kid/SessionPlayer';
 import { SessionSummary } from './ui/kid/SessionSummary';
 import { BadgesView, VaultView } from './ui/kid/VaultAndBadges';
 import { ParentHub } from './ui/parent/ParentHub';
+import { BookLogView, WordVaultView } from './ui/kid/BookLog';
 import { PinGate } from './ui/parent/PinGate';
 
 type View =
@@ -15,6 +16,8 @@ type View =
   | { name: 'summary'; result: SessionResult; from: 'home' | 'parent' }
   | { name: 'vault' }
   | { name: 'badges' }
+  | { name: 'booklog' }
+  | { name: 'words' }
   | { name: 'parent' };
 
 export default function App() {
@@ -56,6 +59,10 @@ export default function App() {
       return <VaultView onBack={() => setView({ name: 'home' })} onReview={() => launch(buildVaultReview(ctx()))} />;
     case 'badges':
       return <BadgesView onBack={() => setView({ name: 'home' })} />;
+    case 'booklog':
+      return <BookLogView onBack={() => setView({ name: 'home' })} onWordVault={() => setView({ name: 'words' })} />;
+    case 'words':
+      return <WordVaultView onBack={() => setView({ name: 'home' })} />;
     case 'parent':
       return <ParentHub onExit={() => setView({ name: 'home' })} onLaunch={(p) => launch(p, 'parent')} />;
     default:
@@ -63,6 +70,8 @@ export default function App() {
         <>
           <KidHome
             onStartDaily={() => launch(buildDailyPlan(ctx()))}
+            onArea={(a: AreaId) => (a === 'booklog' ? setView({ name: 'booklog' }) : launch(a === 'warmup' ? buildWarmup(ctx()) : buildAreaSession(ctx(), a)))}
+            onWordVault={() => setView({ name: 'words' })}
             onDrill={(t: SubTopicId) => launch(buildDrill(ctx(), t, 5))}
             onVault={() => setView({ name: 'vault' })}
             onBadges={() => setView({ name: 'badges' })}

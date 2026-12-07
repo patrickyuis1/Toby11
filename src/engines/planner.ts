@@ -1,9 +1,11 @@
-import type { AppData, AttemptRecord, DailyPlan, Difficulty, Passage, PlanBlock, Question, SkillMastery, Stage, Subject, SubTopicId } from '../types';
+import type { AppData, AreaId, AttemptRecord, DailyPlan, Difficulty, Passage, PlanBlock, Question, SkillMastery, Stage, Subject, SubTopicId } from '../types';
 import { SUB_TOPICS, WEEKLY_ROTATION, subTopicDef, subTopicLabel, subTopicsFor } from '../curriculum/taxonomy';
 import { generateFor, generatorsFor, ALL_GENERATORS } from '../bank';
 import { runGenerator } from './generatorTypes';
 import { rankWeakSpots } from './mastery';
 import { dueVaultItems } from './srs';
+import { areaDef } from '../curriculum/areas';
+import { suggestTrail } from './routine';
 import { clamp, createRng, dateKey, randomSeed, uid, type Rng } from '../lib/util';
 
 export interface PlanContext {
@@ -295,6 +297,138 @@ export function buildPaperPractice(ctx: PlanContext, paperId: string, name: stri
       kind: timed ? 'mock' : 'paper',
       timed,
       timeLimitMinutes: timed ? minutes : undefined,
+      passages: [],
+    },
+    ctx,
+  );
+}
+
+// =====================================================================================
+// Home-screen focus areas (FSCE-style): quick mixed warm-up and one-area adventures.
+// =====================================================================================
+
+/** Pick n questions from a list of sub-topics, one topic at a time in rotation. */
+function pickAcross(ctx: PlanContext, topics: SubTopicId[], n: number, used: Set<string>, rng: Rng, opts: { allowPassages?: boolean } = {}): Question[] {
+  const out: Question[] = [];
+  const order = rng.shuffle(topics);
+  let guard = 0;
+  while (out.length < n && guard++ < n * 4 && order.length) {
+    const t = order[guard % order.length];
+    out.push(...pickForSubTopic(ctx, t, 1, used, rng, { allowPassages: opts.allowPassages ?? false }));
+  }
+  return out.slice(0, n);
+}
+
+const stageTopics = (ctx: PlanContext, topics: SubTopicId[]) => topics.filter((t) => (subTopicDef(t)?.minStage ?? 1) <= ctx.data.settings.stage);
+
+/** ⚡ 5-Min Mixed Warm-Up: a light blend across topics, Mistake Vault items due, and Word Vault flashbacks. */
+export function buildWarmup(ctx: PlanContext): DailyPlan {
+  const now = ctx.now ?? Date.now();
+  const rng = createRng(ctx.seed ?? randomSeed());
+  const used = new Set<string>();
+  const questions: Question[] = [];
+  const add = (qs: Question[]) => qs.forEach((q) => questions.length < 6 && questions.push(q));
+
+  // Up to 2 Mistake Vault items that are due.
+  const due = dueVaultItems(ctx.data.vault, now).slice(0, 2);
+  due.forEach((v) => used.add(v.question.id));
+  add(due.map((v) => v.question));
+
+  const slots: SubTopicId[][] = [
+    ['maths.arithmetic', 'maths.fdp', 'maths.place-value', 'maths.measurement'],
+    ['english.spelling', 'english.grammar', 'english.punctuation', 'english.synonyms-antonyms', 'english.comp-vocab'],
+    ['explorer.science', 'explorer.geography', 'explorer.history', 'explorer.sources'],
+    ['maths.data', 'maths.geometry', 'maths.algebra'],
+    ['english.cloze', 'english.synonyms-antonyms', 'english.grammar'],
+    ['vr.letter-series', 'vr.number-series', 'nvr.sequences', 'vr.compound-words'],
+  ];
+  for (const slot of slots) {
+    if (questions.length >= 6) break;
+    const topics = stageTopics(ctx, slot);
+    if (!topics.length) continue;
+    add(pickAcross(ctx, topics, 1, used, rng));
+  }
+
+  // Word Vault flashbacks: due words first; otherwise occasionally resurface an older word.
+  const words = ctx.data.words ?? [];
+  let flash = words.filter((w) => w.dueAt <= now).sort((a, b) => a.dueAt - b.dueAt).slice(0, 2);
+  if (!flash.length && words.length && rng.chance(0.35)) {
+    const older = words.filter((w) => !w.lastSeenAt || now - w.lastSeenAt > 2 * 86400000);
+    if (older.length) flash = [rng.pick(older)];
+  }
+
+  return finalise(
+    {
+      id: uid('warm'),
+      date: dateKey(now),
+      blocks: [{ kind: 'warmup', title: '5-Min Mixed Warm-Up', minutes: 5, questions: rng.shuffle(questions), subtitle: due.length ? `A quick mix, including ${due.length} from your Mistake Vault` : 'A quick mix of numbers, words and discoveries' }],
+      createdAt: now,
+      title: '⚡ 5-Min Mixed Warm-Up',
+      kind: 'warmup',
+      area: 'warmup',
+      flashbackWordIds: flash.map((w) => w.id),
+      timed: false,
+      passages: [],
+    },
+    ctx,
+  );
+}
+
+/** 📖 / 🔤 / 🔢 / 🌍 One-area adventure: a focus trail (weakest or newest first) plus a mixed trail from the same area. */
+export function buildAreaSession(ctx: PlanContext, area: AreaId, focusOverride?: SubTopicId): DailyPlan {
+  const now = ctx.now ?? Date.now();
+  const rng = createRng(ctx.seed ?? randomSeed());
+  const used = new Set<string>();
+  const def = areaDef(area);
+  const topics = stageTopics(ctx, def.subTopics);
+  const blocks: PlanBlock[] = [];
+
+  if (area === 'reading') {
+    // Read one or two passages and answer their questions together.
+    const seen = new Set(ctx.data.attempts.map((a) => a.questionId));
+    const stage = ctx.data.settings.stage;
+    const groups = ctx.passages
+      .map((p) => ({ p, qs: ctx.bank.filter((q) => q.passageId === p.id && q.minStage <= stage && topics.includes(q.subTopic)) }))
+      .filter((g) => g.qs.length >= 3)
+      .map((g) => ({ ...g, fresh: g.qs.filter((q) => !seen.has(q.id)).length, r: rng.next() }))
+      .sort((a, b) => b.fresh - a.fresh || a.r - b.r);
+    const passageQs: Question[] = [];
+    for (const g of groups) {
+      if (passageQs.length >= 6) break;
+      const ordered = [...g.qs].sort((a, b) => a.id.localeCompare(b.id)).slice(0, 8);
+      ordered.forEach((q) => used.add(q.id));
+      passageQs.push(...ordered);
+    }
+    if (passageQs.length) blocks.push({ kind: 'focus', title: 'Read & Detect', minutes: 9, questions: passageQs, subtitle: 'Read the story, then hunt for evidence, feelings and clues about what comes next' });
+    const extra = pickAcross(ctx, topics, 3, used, rng);
+    if (extra.length) blocks.push({ kind: 'sprint', title: 'Quick Clue Hunt', minutes: 3, questions: extra, subtitle: 'A few short reading-detective questions' });
+  } else {
+    const focus = focusOverride ?? suggestTrail(area, ctx.mastery, ctx.data.settings.stage) ?? topics[0];
+    const focusQs = pickForSubTopic(ctx, focus, 5, used, rng, { allowPassages: false });
+    if (focusQs.length < 5) focusQs.push(...pickAcross(ctx, topics.filter((t) => t !== focus), 5 - focusQs.length, used, rng));
+    const m = ctx.mastery.get(focus);
+    blocks.push({
+      kind: 'focus',
+      title: `Focus Trail: ${subTopicLabel(focus)}`,
+      minutes: Math.round(def.minutes * 0.55),
+      questions: focusQs,
+      focusSubTopic: focus,
+      subtitle: !m || m.tier === 'new' ? 'A brand-new trail to explore' : m.tier === 'focus' ? 'Levelling up a tricky trail, with clues to help' : 'Making a good skill even stronger',
+    });
+    const mix = pickAcross(ctx, topics.filter((t) => t !== focus), 4, used, rng);
+    if (mix.length) blocks.push({ kind: 'sprint', title: `${def.emoji} Trail Mix`, minutes: Math.round(def.minutes * 0.45), questions: mix, subtitle: 'One question from each of the other trails' });
+  }
+
+  return finalise(
+    {
+      id: uid('area'),
+      date: dateKey(now),
+      blocks,
+      createdAt: now,
+      title: `${def.emoji} ${def.name}`,
+      kind: 'topic',
+      area,
+      timed: false,
       passages: [],
     },
     ctx,
